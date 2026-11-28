@@ -68,7 +68,7 @@ If the person has raw signals (emails, support exports, notes, forum threads) in
 
 ## 6. Build, verify, accept, learn
 
-- `B run <slug>` drives shape, plan, build, verify and accept packaging, and stops at each decision. Run it again after the person decides. Single steps: `B shape | plan | build | verify | accept <slug>`.
+- `B run <slug>` drives shape, plan, build, verify and accept packaging, and stops at each decision. Run it again after the person decides. Single steps: `B shape | plan | build | verify | accept <slug>`. After an amended design adds requirements, `run` plans just those (`B plan <slug> --extend`); never use `--replan` for that, which resets finished tasks.
 - A command ending "waiting for ..." is not a failure: say what is waiting and ask the person for that decision.
 - "waiting: ... at its usage limit until <time>" (exit 3) means a model CLI is out of quota and nothing was changed: tell the person the time and run the same command again after it. Do not switch the reviewer to the builder's model family to get past it unless the person asks; if they do, the task is recorded as review debt and `B rereview <slug>` clears it later.
 - If a run was killed (the session or container stopped), just run `B run <slug>` again: Bridgie recovers the half-built task without using an attempt. `B recover <slug>` does only the recovery.

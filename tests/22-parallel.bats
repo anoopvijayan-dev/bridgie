@@ -13,7 +13,9 @@ body() { tr -d '\r' < "$1"; }   # git may check files out with CRLF (Windows, co
 statuses() { node -e 'console.log(require(process.argv[1]).tasks.map(t=>`${t.id}:${t.status}:${t.attempts}`).join(" "))' "$P/.bridgie/specs/b/tasks.json"; }
 
 @test "build --parallel builds independent tasks together, each on its own branch, and never one that waits on them" {
-  run bash -c "cd '$P' && BRIDGIE_TEST_SLEEP=1 bridgie build b --parallel 4"
+  # 3 s, not 1: durations are recorded in whole seconds, and a slow runner (Windows CI) can start the second
+  # builder over a second late, so a 1 s sleep left the overlap check inside the rounding error.
+  run bash -c "cd '$P' && BRIDGIE_TEST_SLEEP=3 bridgie build b --parallel 4"
   [ "$status" -eq 0 ]
   [[ "$output" == *"building 2 independent tasks together: T1, T2"* ]]
   [[ "$output" == *"built T1, T2"* ]]

@@ -14,7 +14,8 @@ Decide   bet new <slug> [--from <scout>/O<n>] [--risk R]   create a bet (optiona
          evidence <slug>          plan real-world evidence; with material, synthesise and propose confidence
          decide <slug> <id> <answer> [--text "..."] [--relayed]   --relayed: an agent passing on a person's answer
          sign <slug> [--kill | --more-evidence]
-Build    shape | plan [--replan] | build [--parallel N] | run [--pause-before-verify] [--parallel N]
+Build    shape | plan [--replan | --extend] | build [--parallel N] | run [--pause-before-verify] [--parallel N]
+         plan --extend: keep every task and its progress, add tasks only for requirements none covers (run does it after an amended design)
          --parallel N: build N independent tasks at once, each in its own worktree; --pause-before-verify: you read each change first
          recover <slug>           after a killed run: clear its lock, make its task buildable again
          spec [--seed]            the living spec: every accepted requirement; --seed builds it from bets already delivered

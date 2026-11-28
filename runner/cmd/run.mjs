@@ -38,6 +38,8 @@ export default async function run(argv) {
       const rc = await step('shape', slug); if (rc && stop(rc)) return; continue;
     }
     if (!existsSync(join(root, '.bridgie', 'specs', slug, 'tasks.json'))) { const rc = await step('plan', slug); if (rc && stop(rc)) return; continue; }
+    // An amended design can add requirements after planning: plan them before building on or accepting.
+    if (fl.uncoveredRequirements(root, slug).length) { const rc = await step('plan', slug, ['--extend']); if (rc && stop(rc)) return; if (fl.uncoveredRequirements(root, slug).length) { log(`the plan still leaves requirements without a task; see bridgie status`); return; } continue; }
     if (fl.allPassed(root, slug)) {
       if (pendingOf('accept')) { log(`every task passed; waiting for your acceptance: bridgie open ${slug}`); return; }
       const af = fl.acceptancePath(root, slug);
