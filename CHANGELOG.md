@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Extending a plan after an amended design
+- `bridgie plan <slug> --extend` keeps every task with its status, attempts, branch and evidence, and has the decomposer plan only the requirements no task covers, for example after `shape --amend` added some mid-build. Before, the only way was `plan --replan`, which replaced the whole plan and sent finished tasks back to the start; on a real 39-task bet, 13 passed tasks would have been rebuilt.
+- The decomposer gets a new input, the plan to extend (the uncovered requirements and the existing tasks), and is told to add new tasks only, numbered after the highest id; they may depend on existing tasks. The runner refuses an extension that reuses an id, depends on an unknown task, leaves a requirement uncovered, or makes a cycle; the plan is then unchanged.
+- `bridgie run` extends the plan by itself when requirements have no task, before building on or packaging. Approving a revised design says which requirements have no task yet.
+
 ### Decide by launching
 - A low-risk bet can be signed below the confidence bar when launching it is the cheapest honest test, as long as the owner first says how the launch will be judged: an outcome metric with a target and a read-by date (`bet set --metric --baseline --target --read-by`) and at least one kill criterion (`bet set --kill`, repeatable). Policy `decide_by_launch: true` turns it on per lane or risk; the default turns it on for product bets at `ux` and `none` risk. Every other lane and risk still needs evidence.
 - The bet records `sign_track: launch` (or `evidence`), the sign page and `sign` explain the option when it applies, and `bridgie next` says when the read-by date has come: read the outcome, write it in the bet, then `bridgie learn`.

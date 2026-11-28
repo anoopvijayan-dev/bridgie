@@ -130,6 +130,8 @@ function resolveInput(name, ctx) {
     return all ? { label: 'known limitations the owner accepted (do not raise these again; a new instance elsewhere is a new finding)', text: all } : null;
   }
   if (name === 'review_note') return file(join(runDir, 'review-note.md'), 'note from the runner about this review');
+  // plan --extend: the plan so far and the requirements no task covers, written by the runner.
+  if (name === 'plan_extend') return file(join(runDir, 'plan-extend.md'), 'the plan to extend (add tasks only for the uncovered requirements)');
   if (name === 'agents_md') return file(join(root, 'AGENTS.md'), 'AGENTS.md');
   if (name === 'acceptance_packet') return file(join(runDir, 'acceptance-packet.md'), 'acceptance packet (runner-built)');
   if (name === 'acceptance') return file(join(root, '.bridgie', 'acceptance', `${slug}.md`), `.bridgie/acceptance/${slug}.md`);

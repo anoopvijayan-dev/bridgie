@@ -94,7 +94,8 @@ export function setTask(root, slug, id, patch) {
   return getTask(doc, id);
 }
 
-export function writeTasksFromPlan(root, slug, outputFile) {
+// planList: the task list a decomposer run produced.
+function planList(outputFile) {
   const o = assertValid(st.loadSchema('seat-output'), st.readJson(outputFile), outputFile);
   let raw;
   if (o.files && o.files['tasks.json']) raw = JSON.parse(o.files['tasks.json']);
@@ -102,6 +103,65 @@ export function writeTasksFromPlan(root, slug, outputFile) {
   else throw new Error('decomposer output has no tasks (artifact_md json block or files["tasks.json"])');
   const list = Array.isArray(raw) ? raw : raw.tasks;
   if (!Array.isArray(list) || !list.length) throw new Error('decomposer produced an empty task list');
+  return list;
+}
+
+// taskRecord: a planned task as tasks.json stores it, before any progress.
+function taskRecord(t, max) {
+  return { id: t.id, title: t.title || t.id, requirements: t.requirements, depends_on: t.depends_on || [], ...(SIZES.includes(t.size) ? { size: t.size } : {}), ...(Array.isArray(t.touches) && t.touches.length && t.touches.every(x => typeof x === 'string' && x.trim()) ? { touches: t.touches.map(x => x.trim()) } : {}), status: 'todo', attempts: 0, max_attempts: max, branch: null, evidence: null, escalation: null };
+}
+
+// assertAcyclic: throws on a dependency cycle among these tasks.
+function assertAcyclic(list) {
+  const deps = Object.fromEntries(list.map(t => [t.id, t.depends_on || []]));
+  const seen = {}, visit = (id, path) => {
+    if (seen[id] === 'done') return;
+    if (seen[id] === 'open') throw new Error(`dependency cycle: ${[...path, id].join(' → ')}`);
+    seen[id] = 'open'; for (const d of deps[id]) visit(d, [...path, id]); seen[id] = 'done';
+  };
+  for (const t of list) visit(t.id, []);
+}
+
+// uncoveredRequirements: requirement and property ids no task in the plan lists, e.g. after an
+// amended design added some. Empty when there is no plan yet.
+export function uncoveredRequirements(root, slug) {
+  if (!existsSync(st.tasksPath(root, slug))) return [];
+  const tasks = loadTasks(root, slug).tasks;
+  return requirementIds(root, slug).filter(r => !tasks.some(t => t.requirements.includes(r)));
+}
+
+// extendTasksFromPlan: add a decomposer's tasks for the uncovered requirements to the existing plan.
+// Every existing task keeps its status, attempts, branch and evidence. The new tasks must use new
+// ids, cover every uncovered requirement, and depend only on tasks that exist. Returns the new tasks.
+export function extendTasksFromPlan(root, slug, outputFile) {
+  const doc = loadTasks(root, slug);
+  const uncovered = uncoveredRequirements(root, slug);
+  const list = planList(outputFile);
+  const reqs = requirementIds(root, slug);
+  const have = new Set(doc.tasks.map(t => t.id)), ids = new Set();
+  for (const t of list) {
+    if (!/^T[0-9]+$/.test(t.id || '')) throw new Error(`bad task id "${t.id}" (expected T1, T2, …)`);
+    if (have.has(t.id)) throw new Error(`task ${t.id} already exists; an extension adds new tasks only`);
+    if (ids.has(t.id)) throw new Error(`duplicate task id ${t.id}`);
+    ids.add(t.id);
+    if (!Array.isArray(t.requirements) || !t.requirements.length) throw new Error(`task ${t.id} maps to no requirement`);
+    for (const r of t.requirements) if (!reqs.includes(r)) throw new Error(`task ${t.id} references unknown requirement ${r}`);
+  }
+  for (const t of list) for (const dep of t.depends_on || []) if (!ids.has(dep) && !have.has(dep)) throw new Error(`task ${t.id} depends on unknown task ${dep}`);
+  const still = uncovered.filter(r => !list.some(t => t.requirements.includes(r)));
+  if (still.length) throw new Error(`requirements still not covered by any task: ${still.join(', ')}`);
+  assertAcyclic([...doc.tasks, ...list]);
+  const max = st.loadPolicy(root).retries?.max_attempts || 3;
+  const added = list.map(t => taskRecord(t, max));
+  doc.tasks.push(...added);
+  saveTasks(root, slug, doc);
+  for (const [id, risk] of Object.entries(requirementRisks(root, slug))) st.raiseRisk(root, slug, risk, `requirement ${id} is tagged risk: ${risk}`);
+  invalidateAcceptance(root, slug, 'plan extended');
+  return added;
+}
+
+export function writeTasksFromPlan(root, slug, outputFile) {
+  const list = planList(outputFile);
 
   const reqs = requirementIds(root, slug);
   const ids = new Set();
@@ -118,20 +178,10 @@ export function writeTasksFromPlan(root, slug, outputFile) {
     const props = unmapped.filter(r => /^P\d+$/.test(r));
     throw new Error(`requirements not covered by any task: ${unmapped.join(', ')}${props.length ? ' (P ids are correctness properties: each belongs in the task that builds what its Validates: line names)' : ''}`);
   }
-  // cycle check (depth-first)
-  const deps = Object.fromEntries(list.map(t => [t.id, t.depends_on || []]));
-  const seen = {}, visit = (id, path) => {
-    if (seen[id] === 'done') return;
-    if (seen[id] === 'open') throw new Error(`dependency cycle: ${[...path, id].join(' → ')}`);
-    seen[id] = 'open'; for (const d of deps[id]) visit(d, [...path, id]); seen[id] = 'done';
-  };
-  for (const t of list) visit(t.id, []);
+  assertAcyclic(list);
 
   const max = st.loadPolicy(root).retries?.max_attempts || 3;
-  const doc = {
-    bet: slug,
-    tasks: list.map(t => ({ id: t.id, title: t.title || t.id, requirements: t.requirements, depends_on: t.depends_on || [], ...(SIZES.includes(t.size) ? { size: t.size } : {}), ...(Array.isArray(t.touches) && t.touches.length && t.touches.every(x => typeof x === 'string' && x.trim()) ? { touches: t.touches.map(x => x.trim()) } : {}), status: 'todo', attempts: 0, max_attempts: max, branch: null, evidence: null, escalation: null })),
-  };
+  const doc = { bet: slug, tasks: list.map(t => taskRecord(t, max)) };
   saveTasks(root, slug, doc);
   // Effective risk (finding 3): a requirement tagged with a higher risk raises the bet's risk.
   for (const [id, risk] of Object.entries(requirementRisks(root, slug))) st.raiseRisk(root, slug, risk, `requirement ${id} is tagged risk: ${risk}`);
