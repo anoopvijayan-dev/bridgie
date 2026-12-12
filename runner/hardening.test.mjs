@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import * as st from './state.mjs';
 import * as fl from './flow.mjs';
@@ -92,6 +93,37 @@ test('acceptance: approvals record the packaged digest', () => {
   assert.equal(a.decision, 'approved');
   assert.equal(a.approvals[0].digest, a.packaged_digest);
   assert.match(a.packaged_digest, /^[0-9a-f]{64}$/);
+});
+
+// Acceptance on a real feature branch: Bridgie commits its own state (the package itself) to
+// bridgie/<slug>, so a commit that only touches .bridgie/ must not make the package stale; a code
+// commit still must.
+function gitProject() {
+  const root = project();
+  const g = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
+  g('init', '-q', '-b', 'main');
+  g('config', 'user.email', 't@example.com'); g('config', 'user.name', 't');
+  writeFileSync(join(root, 'app.js'), 'v1\n');
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  g('checkout', '-q', '-b', 'bridgie/b');
+  return { root, g };
+}
+
+test('acceptance: Bridgie committing its own state after packaging does not make the package stale', () => {
+  const { root, g } = gitProject();
+  const { d } = passedAndPackaged(root);
+  g('add', '-A', '--', '.bridgie'); g('commit', '-q', '-m', 'bridgie: accept b: packaged');   // what stateCommit does
+  assert.equal(fl.stalePackage(root, 'b', st.readFm(fl.acceptancePath(root, 'b')).data), null);
+  fl.answer(root, 'b', d.id, 'approve', { by: 'tester', gitSha: fl.featureSha(root, 'b') });
+  assert.equal(st.readFm(fl.acceptancePath(root, 'b')).data.decision, 'approved');
+});
+
+test('acceptance: a code commit after packaging still makes the package stale', () => {
+  const { root, g } = gitProject();
+  const { d } = passedAndPackaged(root);
+  g('add', '-A', '--', '.bridgie'); g('commit', '-q', '-m', 'bridgie: accept b: packaged');
+  writeFileSync(join(root, 'app.js'), 'v2\n'); g('commit', '-q', '-am', 'unreviewed change');
+  assert.throws(() => fl.answer(root, 'b', d.id, 'approve', { by: 'tester', gitSha: fl.featureSha(root, 'b') }), /stale: bridgie\/b moved/);
 });
 
 // ---------- finding 3: effective risk and mandatory tiers ----------

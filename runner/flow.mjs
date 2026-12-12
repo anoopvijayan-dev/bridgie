@@ -857,8 +857,22 @@ export function stalePackage(root, slug, data) {
   if (pending.length) return `tasks no longer passed: ${pending.map(t => `${t.id} (${t.status})`).join(', ')}`;
   if (data.packaged_digest && data.packaged_digest !== packageDigest(root, slug)) return 'requirements, design, tasks or evidence changed since the package was built';
   const sha = featureSha(root, slug);
-  if (data.packaged_sha && sha !== data.packaged_sha) return `bridgie/${slug} moved from ${data.packaged_sha.slice(0, 10)} to ${sha ? sha.slice(0, 10) : 'nothing'} since the package was built`;
+  if (data.packaged_sha && !sameWork(root, data.packaged_sha, sha)) return `bridgie/${slug} moved from ${data.packaged_sha.slice(0, 10)} to ${sha ? sha.slice(0, 10) : 'nothing'} since the package was built`;
   return null;
+}
+
+// sameWork: true when `to` is `from`, or descends from it through commits that only touch Bridgie's
+// own state (.bridgie/). Bridgie commits its state, the acceptance package included, to the feature
+// branch, so those commits must not count as the work moving; the package digest covers the state
+// an approval vouches for. Any other change, or history that does not descend, is new work.
+function sameWork(root, from, to) {
+  if (!to) return false;
+  if (from === to) return true;
+  const g = args => { try { return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+  if (g(['merge-base', '--is-ancestor', from, to]) === null) return false;
+  const changed = g(['diff', '--name-only', from, to]);
+  if (changed === null) return false;
+  return changed.split('\n').filter(Boolean).every(p => p === '.bridgie' || p.startsWith('.bridgie/'));
 }
 
 // invalidateAcceptance: close pending accept decisions and mark the package superseded.
@@ -897,7 +911,7 @@ function acceptEffect(root, slug, ans, { by, text, gitSha, via = null, override 
   if (drift.length) throw new Error(`policy is weaker than the rules "${slug}" was signed under (${drift.join('; ')}); the owner decides that first: bridgie accept ${slug}`);
   const stale = stalePackage(root, slug, data);
   if (stale) throw new Error(`the acceptance package for "${slug}" is stale: ${stale}. Run bridgie accept ${slug} again`);
-  if (data.packaged_sha && gitSha && gitSha !== data.packaged_sha) throw new Error(`approval names ${gitSha.slice(0, 10)} but the package was built at ${data.packaged_sha.slice(0, 10)}`);
+  if (data.packaged_sha && gitSha && !sameWork(root, data.packaged_sha, gitSha)) throw new Error(`approval names ${gitSha.slice(0, 10)} but the package was built at ${data.packaged_sha.slice(0, 10)}`);
   const bet = st.readFm(st.betPath(root, slug)).data;
   const policy = st.loadPolicy(root);
   const required = Math.max(data.approvers_required, st.lanePolicy(policy, bet.lane, bet.risk).approvers || 1);
