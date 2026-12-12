@@ -861,18 +861,24 @@ export function stalePackage(root, slug, data) {
   return null;
 }
 
-// sameWork: true when `to` is `from`, or descends from it through commits that only touch Bridgie's
-// own state (.bridgie/). Bridgie commits its state, the acceptance package included, to the feature
-// branch, so those commits must not count as the work moving; the package digest covers the state
-// an approval vouches for. Any other change, or history that does not descend, is new work.
+// sameWork: true when `to` is `from`, or descends from it only through commits that each change
+// Bridgie's own state (.bridgie/) and nothing else. Bridgie commits its state, the acceptance package
+// included, to the feature branch, so those commits must not count as the work moving; the package
+// digest covers the state an approval vouches for. Any other commit (code, an empty commit, a merge)
+// or history that does not descend is new work.
 function sameWork(root, from, to) {
   if (!to) return false;
   if (from === to) return true;
   const g = args => { try { return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
   if (g(['merge-base', '--is-ancestor', from, to]) === null) return false;
-  const changed = g(['diff', '--name-only', from, to]);
-  if (changed === null) return false;
-  return changed.split('\n').filter(Boolean).every(p => p === '.bridgie' || p.startsWith('.bridgie/'));
+  const commits = g(['rev-list', '--parents', `${from}..${to}`]);
+  if (!commits) return false;
+  return commits.split('\n').filter(Boolean).every(line => {
+    const [c, ...parents] = line.split(' ');
+    if (parents.length !== 1) return false;
+    const files = (g(['diff-tree', '--no-commit-id', '--name-only', '-r', c]) || '').split('\n').filter(Boolean);
+    return files.length > 0 && files.every(p => p.startsWith('.bridgie/'));
+  });
 }
 
 // invalidateAcceptance: close pending accept decisions and mark the package superseded.
