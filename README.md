@@ -169,7 +169,21 @@ the bets you name and no others: status, open questions, the board's verdict, th
 has no forms, file paths or command hints, so `site/` is safe to publish (for example with GitHub Pages on
 every push).
 
-Bridgie never pushes and never merges into your base branch. Merge `bridgie/<slug>` yourself after acceptance.
+Bridgie never merges into your base branch, and pushes nothing unless you ask: `bridgie run --push` pushes
+the bet's feature branch `bridgie/<slug>` (and only that) after each step. Merge `bridgie/<slug>` yourself
+after acceptance.
+
+**Runs that survive restarts:** every `bridgie run` keeps a record of itself in
+`.bridgie/runs/<slug>/runner.json` (never committed) and beats it while it works; `bridgie status` says
+whether a run is alive or was interrupted. `bridgie run <slug> --detach` runs in the background with its own
+log, and `bridgie run --resume` restarts any interrupted run, with the flags it had. A run is refused while
+another run of the same bet is alive, and a passing failure (a dropped network, a crashed model CLI) is
+retried with growing waits. In a cloud session whose machine is recycled, start the run with
+`--detach --push` and add a session-start hook that resumes it, for example in `.claude/settings.json`:
+
+```json
+{ "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "bridgie run --resume || true" }] }] } }
+```
 In an agent harness, say `/bridgie` (the installed skill drives the CLI and leaves decisions to you).
 
 ## Layout

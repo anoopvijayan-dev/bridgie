@@ -79,7 +79,8 @@ If the person has raw signals (emails, support exports, notes, forum threads) in
 - `B eval reviewer` tests the configured reviewer on changes with planted bugs and reports how many it caught. Suggest it once per machine or after changing the reviewer; it makes about fourteen model calls. Report the result as it is, including misses.
 - `B status --cost <slug>` shows time and attempts per task: use it when the person asks why something is slow.
 - A blocked task needs their unblock decision. Summarise the escalation from `B status` and `.bridgie/specs/<slug>/tasks.json`; do not retry it yourself.
-- Bridgie never pushes or merges. After acceptance the person merges `bridgie/<slug>` when they choose.
+- Bridgie never merges, and pushes only when asked: `B run <slug> --push` pushes `bridgie/<slug>` after each step. After acceptance the person merges `bridgie/<slug>` when they choose.
+- Long builds: `B run <slug> --detach` (add `--push` in a cloud session) runs in the background with its log at `.bridgie/runs/<slug>/run.log`. `B status` says whether the run is alive or was interrupted; after a restart, `B run --resume` picks it up with its flags. Do not start a second run of a bet that is alive: Bridgie refuses it.
 - After an accept decision or a killed bet: `B learn <slug>`. Summarise the proposals and ask which to adopt; adopted gotchas go into `.bridgie/learn/gotchas.md`.
 
 ## Reporting

@@ -61,7 +61,8 @@ setup() {
   [ "$(fm "$P/.bridgie/bets/b/bet.md" status)" = '"delivered"' ]
   [ "$(git -C "$R" for-each-ref)" = "$before" ]
   [ "$(git -C "$P" rev-parse main)" = "$main_before" ]
-  ! grep -rnE '^[^#]*git[^#]*[[:space:]]push\b' "$BRIDGIE_HOME/runner" "$BRIDGIE_HOME/bin"
+  # The one push in Bridgie is the opt-in push of the feature branch (bridgie run --push), in git.mjs.
+  [ "$(grep -rn "'push'" "$BRIDGIE_HOME/runner" "$BRIDGIE_HOME/bin" --include='*.mjs' | grep -v '\.test\.mjs' | cut -d: -f1)" = "$BRIDGIE_HOME/runner/cli/git.mjs" ]
 }
 
 @test "money bets need two different approvers" {

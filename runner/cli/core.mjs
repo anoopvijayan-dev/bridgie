@@ -76,7 +76,7 @@ export function actor(relayed = false) {
 // packets, raw replies). On a real bet these were 97% of the committed run folder. Evidence,
 // claims, cost and mechanical results are small and stay committed.
 export const RUN_LOG_IGNORES = ['runs/**/*.log', 'runs/**/*.log.err', 'runs/**/diff.patch', 'runs/**/reply.txt'];
-const LOCAL_ONLY = ['.adapter-state.json'];   // this machine's notes, never state
+const LOCAL_ONLY = ['.adapter-state.json', 'runs/*/runner.json', 'runs/*/runner.json.*.tmp'];   // this machine's notes, never state
 
 // ignoreRunLogs: keep those out of git unless the project asks for them (commit_transcripts: true).
 // Adds the lines to .bridgie/.gitignore once; files already tracked stay tracked (bridgie doctor

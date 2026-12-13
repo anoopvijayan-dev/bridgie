@@ -16,6 +16,9 @@ Decide   bet new <slug> [--from <scout>/O<n>] [--risk R]   create a bet (optiona
          sign <slug> [--kill | --more-evidence]
 Build    shape | plan [--replan | --extend] | build [--parallel N] | run [--pause-before-verify] [--parallel N]
          plan --extend: keep every task and its progress, add tasks only for requirements none covers (run does it after an amended design)
+         run --detach: run in the background, logging to .bridgie/runs/<slug>/run.log; status shows whether it is alive
+         run --resume [slug]: restart in the background any run a restarted machine interrupted, with its flags (for a session-start hook)
+         run --push: after each step push bridgie/<slug> to origin, and nothing else
          --parallel N: build N independent tasks at once, each in its own worktree; --pause-before-verify: you read each change first
          recover <slug>           after a killed run: clear its lock, make its task buildable again
          spec [--seed]            the living spec: every accepted requirement; --seed builds it from bets already delivered

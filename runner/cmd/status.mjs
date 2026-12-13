@@ -2,6 +2,8 @@
 // bridgie status --cost [slug] — where each bet's time went, task by task.
 import * as st from '../state.mjs';
 import * as fl from '../flow.mjs';
+import * as runs from '../runs.mjs';
+import { relative } from 'node:path';
 import { die, parseArgs, projectRoot } from '../cli/core.mjs';
 
 export default async function status(argv = []) {
@@ -18,6 +20,13 @@ export default async function status(argv = []) {
     return;
   }
   process.stdout.write(`${st.statusTable(st.status(root))}\n`);
+  // Runs: alive, or interrupted by a machine that went away (resumable runs).
+  for (const slug of st.listBets(root)) {
+    const { state, record } = runs.runnerState(root, slug);
+    const logFile = relative(root, runs.runLogFile(root, slug));
+    if (state === 'running') process.stdout.write(`\n${slug}: running, step ${record.step} (pid ${record.pid} on ${record.host}, heartbeat ${record.heartbeat.replace(/\.\d+Z$/, 'Z')}); log: ${logFile}\n`);
+    if (state === 'interrupted') process.stdout.write(`\n${slug}: the run was interrupted at ${record.step} (last heard from ${record.heartbeat.replace(/\.\d+Z$/, 'Z')}); resume it in the background with bridgie run --resume\n`);
+  }
   // Adapters at a usage limit on this machine: seats routed to them wait or fall back until then.
   for (const [a, v] of Object.entries(st.adapterState(root))) {
     if (st.exhaustedUntil(root, a)) process.stdout.write(`\n${a} is at its usage limit until ${v.exhausted_until.replace(/\.\d+Z$/, 'Z')}; seats routed to it fall back or wait until then\n`);
