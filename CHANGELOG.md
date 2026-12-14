@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Runs that survive restarts
+- Every `bridgie run` keeps a record of itself in `.bridgie/runs/<slug>/runner.json` (its process, machine, step, the arguments to resume it with, and a heartbeat every 30 s) and records its end when it stops on purpose. The record is this machine's note and is never committed.
+- `bridgie status` says when a run is alive (its step and heartbeat) and when one was interrupted (no end recorded and its heartbeat gone quiet, or its process gone), and how to resume it. A pid alone is not trusted after a restart, which reuses pids.
+- `bridgie run <slug> --detach` runs in the background, appending to `.bridgie/runs/<slug>/run.log`. `bridgie run --resume [slug]` restarts, in the background and with the flags it had, any run that was interrupted, and leaves alone a run that is alive or stopped on purpose: run it from a session-start hook and a cloud session picks its build up again by itself.
+- A second run of a bet is refused while one is alive. A failure that is not a deliberate stop (a dropped network, a model CLI that crashed) is retried up to three times with growing waits (`BRIDGIE_RUN_RETRY_MS`, 30 s by default) instead of ending the run.
+- `bridgie run --push` pushes the bet's feature branch `bridgie/<slug>` to `origin` after each step, so a lost machine loses no work. It is opt-in, and it never pushes the base branch or a task branch, and never merges (R7 is amended to allow this one push). Without a remote, the run says so once and carries on.
+- Found on a real 42-task bet in a cloud session, where recycled containers killed the run many times: each time it took a person to notice, run `recover`, restart the run in the background, and keep a separate loop pushing the branch.
+
 ### Extending a plan after an amended design
 - `bridgie plan <slug> --extend` keeps every task with its status, attempts, branch and evidence, and has the decomposer plan only the requirements no task covers, for example after `shape --amend` added some mid-build. Before, the only way was `plan --replan`, which replaced the whole plan and sent finished tasks back to the start; on a real 39-task bet, 13 passed tasks would have been rebuilt.
 - The decomposer gets a new input, the plan to extend (the uncovered requirements and the existing tasks), and is told to add new tasks only, numbered after the highest id; they may depend on existing tasks. The runner refuses an extension that reuses an id, depends on an unknown task, leaves a requirement uncovered, or makes a cycle; the plan is then unchanged.

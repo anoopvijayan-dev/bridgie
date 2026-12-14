@@ -3,7 +3,8 @@
 //   task branch     bridgie-task/<slug>/<task> (git cannot nest refs under bridgie/<slug>)
 //   task worktree   <root>/.bridgie/worktrees/<slug>/<task>         (git-ignored)
 //   review worktree <root>/.bridgie/worktrees/<slug>/<task>-review  (detached, read-only use)
-// Nothing here pushes, and nothing merges into the base branch (R7).
+// Nothing merges into the base branch, and the one push is the bet's own feature branch, only when
+// the run is asked to (bridgie run --push): pushFeatureBranch (R7).
 import { existsSync, mkdirSync, readFileSync, appendFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { git, gitOrDie, die } from './core.mjs';
@@ -16,6 +17,19 @@ export const taskWtPath = (root, slug, task) => join(root, '.bridgie', 'worktree
 export const isRepo = dir => git(['-C', dir, 'rev-parse', '--is-inside-work-tree']).ok;
 export const currentBranch = root => git(['-C', root, 'branch', '--show-current']).out.trim();
 const hasBranch = (root, b) => git(['-C', root, 'rev-parse', '--verify', '-q', `refs/heads/${b}`]).ok;
+
+/**
+ * Pushes the bet's feature branch to the remote, so a lost machine or container loses none of the
+ * bet's work. Only for `bridgie run --push`: never the base branch, never a task branch, never a
+ * merge (R7). Returns why not, rather than failing the run.
+ */
+export function pushFeatureBranch(root, slug, remote = 'origin') {
+  const b = featureBranch(slug);
+  if (!hasBranch(root, b)) return { ok: false, why: `there is no ${b} branch yet` };
+  if (!git(['-C', root, 'remote', 'get-url', remote]).ok) return { ok: false, why: `this repository has no remote '${remote}'` };
+  const r = git(['-C', root, 'push', '-q', remote, `refs/heads/${b}:refs/heads/${b}`]);
+  return r.ok ? { ok: true } : { ok: false, why: r.err || `git push to ${remote} failed` };
+}
 
 export function requireClean(root) {
   const dirty = git(['-C', root, 'status', '--porcelain', ...EXCLUDE]).out;
