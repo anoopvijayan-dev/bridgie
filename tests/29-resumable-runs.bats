@@ -18,6 +18,15 @@ interrupted_record() {
   mkdir -p "$P/.bridgie/runs/b"
   printf '{"pid":999999999,"host":"%s","started":"2026-01-01T00:00:00Z","heartbeat":"2026-01-01T00:00:00Z","step":"build T1","args":%s}\n' "$(hostname)" "$1" > "$P/.bridgie/runs/b/runner.json"
 }
+# alive_record: the record of a run that is alive on this machine. A real node process writes it with
+# its own pid and host and stays up (at most 60 s): on Windows, Git Bash's $$ is not a pid node knows.
+alive_record() {
+  mkdir -p "$P/.bridgie/runs/b"
+  node -e 'const t=new Date().toISOString();require("fs").writeFileSync(process.argv[1],JSON.stringify({pid:process.pid,host:require("os").hostname(),started:t,heartbeat:t,step:"build T1",args:["b"]}));setTimeout(()=>{},60000)' "$P/.bridgie/runs/b/runner.json" >/dev/null 2>&1 3>&- &
+  HOLDER=$!
+  for _ in $(seq 1 100); do [ -s "$P/.bridgie/runs/b/runner.json" ] && return 0; sleep 0.1; done; return 1
+}
+teardown() { if [ -n "${HOLDER:-}" ]; then kill "$HOLDER" 2>/dev/null || true; fi; }
 
 @test "a run records itself and its end; status says how it stopped" {
   signed_bet "$P" b
@@ -79,9 +88,7 @@ interrupted_record() {
 
 @test "a second run of a bet is refused while one is alive" {
   signed_bet "$P" b
-  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  mkdir -p "$P/.bridgie/runs/b"
-  printf '{"pid":%s,"host":"%s","started":"%s","heartbeat":"%s","step":"build T1","args":["b"]}\n' "$$" "$(hostname)" "$now" "$now" > "$P/.bridgie/runs/b/runner.json"
+  alive_record
   run bash -c "cd '$P' && bridgie run b"
   [ "$status" -ne 0 ]
   [[ "$output" == *"already running"* ]]
