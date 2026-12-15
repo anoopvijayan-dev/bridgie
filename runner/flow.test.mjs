@@ -419,15 +419,16 @@ test('governance: signing records the rules; only weaker rules are drift', () =>
   assert.equal(signed.approvers, 2);
   assert.equal(signed.cross_family, true);
   assert.ok(signed.tiers.includes('dual_run'));
-  assert.deepEqual(signed.humans_only, ['accept', 'governance']);
+  assert.deepEqual(signed.humans_only, ['accept', 'budget', 'governance']);
+  assert.equal(signed.budget_guard, true);
   assert.deepEqual(fl.governanceDrift(root, 'b'), []);
   const weak = { ...signed, tiers: signed.tiers.filter(t => t !== 'dual_run'), approvers: 1, cross_family: false, auto_accept: true, human_ack_before_build: false,
-    humans_only: ['governance'], owner_override: true, floor_risk: 'money', commands: 'abc',
+    humans_only: ['governance'], owner_override: true, floor_risk: 'money', commands: 'abc', budget_guard: false,
     sizes: { ...signed.sizes, small: { harden: false, skip_tiers: ['adversarial', 'behavioural', 'dual_run'] }, large: { harden: null, skip_tiers: [] } } };
   const drift = st.governanceDrift({ ...signed, relay: false, owner_override: false }, { ...weak, relay: true });
   for (const want of [/dual_run tier is no longer required/, /approvers required went from 2 to 1/, /another model family is no longer required/, /auto-accept was turned on/,
     /risk acknowledgement before build was removed/, /"accept" decisions no longer need a person/, /agents may now relay/, /owner override at acceptance was turned on/,
-    /risk floor for small tasks rose from data to money/, /small tasks now skip adversarial/, /large tasks are no longer always hardened/, /verify commands in policy\.yaml changed/]) {
+    /risk floor for small tasks rose from data to money/, /small tasks now skip adversarial/, /large tasks are no longer always hardened/, /verify commands in policy\.yaml changed/, /budget guard \(stop at the appetite\) was turned off/]) {
     assert.ok(drift.some(x => want.test(x)), `${want} in ${JSON.stringify(drift)}`);
   }
   // stronger rules are not drift

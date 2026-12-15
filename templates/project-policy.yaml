@@ -12,7 +12,8 @@ default_lane: {{lane}}
 # Set these before bets are signed: a bet is held to the rules in force when it was signed, and a
 # later change that asks for less stops the bet until its owner accepts it.
 # Decisions an agent may not answer on its own (relay: false also refuses an agent passing on your answer):
-# humans_only: { decisions: [accept, governance], relay: true }
+# humans_only: { decisions: [accept, governance, budget], relay: true }
+# budget: { stop_at_appetite: true, warn_at: 0.8 }   # stop at the bet's appetite (tokens_usd); warn from 80%
 # The owner may deliver with fewer approvals than required, on the record (false forbids it):
 # acceptance: { owner_override: true }
 # The mutation tier (money and data bets): how many small changes to try, the share the tests must

@@ -34,6 +34,18 @@ export function requireGovernance(root, slug, cmd) {
     : `The owner decides ${gate.decision} (bridgie decide ${slug} ${gate.decision} "accept the change" | "keep the signed rules", or bridgie open ${slug})`}`);
 }
 
+// requireBudget: no seat runs once the bet has spent its appetite; the owner raises it or lifts the
+// cap. Before that, a warning from warn_at of the budget (policy budget.warn_at, 80% by default).
+export function requireBudget(root, slug, cmd) {
+  const gate = fl.budgetGate(root, slug);
+  if (gate) {
+    stateCommit(root, `budget decision for ${slug}`);
+    waitHuman(`${cmd}: ${gate.message}`);
+  }
+  const s = fl.budgetStatus(root, slug);
+  if (s.warn) log(`warning: ${slug} has used ${fl.budgetText(s)}`);
+}
+
 // TaskFail: one task's build could not finish. Thrown instead of writing state, so that several
 // tasks can be built side by side and their outcomes recorded afterwards, one at a time.
 // `reason` goes on the task; `code` 3 means the attempt never ran (a model CLI at its usage limit).
@@ -106,6 +118,7 @@ export default async function build(argv) {
   const n = width(root, a.parallel);
   g.onFeature(root, slug);
   requireGovernance(root, slug, 'build');
+  requireBudget(root, slug, 'build');
   requireBuildAck(root, slug);
   // A task a dead run left in_progress is recovered first, so a restart needs no hand edit.
   const recovered = fl.recoverAttempts(root, slug);

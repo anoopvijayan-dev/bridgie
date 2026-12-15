@@ -542,6 +542,7 @@ export const ackDeclined = (root, slug) => latest(root, slug, 'ack_risk')?.answe
 function effectFor(root, slug, extra) {
   return (d, answer, { by, text, via }) => {
     if (d.type === 'governance') return governanceEffect(root, slug, answer, by);
+    if (d.type === 'budget') return budgetEffect(root, slug, answer, { by, text });
     if (d.type === 'approve_design') return answer === 'approve' ? 'design approved' : `changes requested${text ? `: ${text}` : ''}; re-run bridgie shape ${slug}`;
     if (d.type === 'ack_risk') return answer === 'ack' ? 'risk paths acknowledged' : 'declined; build and verify stay stopped';
     if (d.type === 'unblock') {
@@ -712,6 +713,54 @@ export function betCost(root, slug) {
   const rows = costByTask(root, slug);
   return { rows, ...costTotals(rows) };
 }
+// ---------- budget guard ----------
+// The bet's appetite (tokens_usd) is a ceiling, not a note: once the list-price cost the model CLIs
+// report reaches it, the Build loop stops and the owner decides. Learned on a bet signed at $150
+// that spent $817 with nobody asked. Runs whose CLI reports no cost are not counted.
+export const RAISE_BUDGET = 'raise the budget', NO_CAP = 'no cap for this bet';
+export const usdText = n => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+export function budgetStatus(root, slug) {
+  const policy = st.loadPolicy(root);
+  const guard = policy.budget?.stop_at_appetite !== false;
+  const w = policy.budget?.warn_at;
+  const warnAt = typeof w === 'number' && w > 0 && w <= 1 ? w : 0.8;
+  const app = st.readFm(st.betPath(root, slug)).data.appetite || {};
+  const budget = typeof app.tokens_usd === 'number' && app.tokens_usd > 0 ? app.tokens_usd : null;
+  const { usd: spent, unreported } = betCost(root, slug);
+  const base = { spent, budget, unreported, no_cap: app.no_cap === true, share: null, warn: false, over: false };
+  if (budget === null || spent === null || base.no_cap) return base;
+  const share = spent / budget;
+  const over = guard && spent >= budget;
+  return { ...base, share, over, warn: !over && share >= warnAt };
+}
+// budgetText: one line for status and warnings, e.g. "$8.50 of its $10 budget (85%)".
+export const budgetText = s => `$${s.spent.toFixed(2)} of its ${usdText(s.budget)} budget (${Math.round(s.share * 100)}%)`;
+// budgetGate: null when the bet may spend on; otherwise the decision raised for the owner.
+export function budgetGate(root, slug) {
+  const s = budgetStatus(root, slug);
+  if (!s.over) return null;
+  const bet = st.readFm(st.betPath(root, slug)).data;
+  const more = s.unreported ? ` ${s.unreported} run(s) reported no cost, so the real figure is higher.` : '';
+  const context = `"${bet.title}" has used $${s.spent.toFixed(2)} of its ${usdText(s.budget)} budget, at the list price the model CLIs report.${more} Raise the budget (--text, the new amount in US dollars) or lift the cap for this bet. To stop here, leave this unanswered.`;
+  const d = ensureDecision(root, slug, 'budget', context, [RAISE_BUDGET, NO_CAP], { allow_free_text: false });
+  return { spent: s.spent, budget: s.budget, decision: d.id,
+    message: `${slug} has used $${s.spent.toFixed(2)} of its ${usdText(s.budget)} budget at list price.${more} The owner decides ${d.id}: bridgie decide ${slug} ${d.id} "${RAISE_BUDGET}" --text <new budget in USD> | "${NO_CAP}" (or bridgie open ${slug}); to stop here, leave it unanswered` };
+}
+function budgetEffect(root, slug, answer, { by, text }) {
+  const file = st.betPath(root, slug);
+  const bet = st.readFm(file).data;
+  if (by !== bet.owner) throw new Error(`only the owner "${bet.owner}" can change the budget of "${slug}" (acting as "${by}")`);
+  const app = bet.appetite || {};
+  if (answer === NO_CAP) { st.setFm(file, { appetite: { ...app, no_cap: true } }, 'bet'); return 'no cap for this bet: the budget guard is off for it'; }
+  const m = String(text ?? '').trim().match(/^\$?\s*(\d+(?:\.\d+)?)$/);
+  if (!m) throw new Error(`"${RAISE_BUDGET}" needs the new budget in US dollars (--text 300)`);
+  const n = Number(m[1]);
+  const spent = betCost(root, slug).usd || 0;
+  if (n <= spent) throw new Error(`the new budget must be above the $${spent.toFixed(2)} already spent`);
+  st.setFm(file, { appetite: { ...app, tokens_usd: n } }, 'bet');
+  return `budget raised from ${usdText(app.tokens_usd)} to ${usdText(n)}`;
+}
+
 export function costTable(rows) {
   const t = costTotals(rows);
   const money = t.usd !== null, toks = t.tokens !== null;

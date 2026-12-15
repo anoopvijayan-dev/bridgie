@@ -8,6 +8,7 @@ import * as sp from '../spec.mjs';
 import { runSeat } from '../cli/seat.mjs';
 import * as g from '../cli/git.mjs';
 import { die, log, parseArgs, projectRoot, stateCommit, user, betStatus } from '../cli/core.mjs';
+import { requireBudget } from './build.mjs';
 
 export default async function shape(argv) {
   const a = parseArgs(argv, { approve: 'bool', changes: 'value', amend: 'value' }, 'shape');
@@ -47,6 +48,7 @@ export default async function shape(argv) {
   }
 
   if (fl.designApproved(root, slug)) die(`shape: design for '${slug}' is already approved; next is bridgie plan ${slug}`);
+  requireBudget(root, slug, 'shape');
   if (!g.isRepo(root)) die(`shape: ${root} is not a git repository; Build needs one (git init)`);
   g.requireClean(root);
   const base = g.featureStart(root, slug);

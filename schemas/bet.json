@@ -72,6 +72,9 @@
         },
         "tokens_usd": {
           "type": "number"
+        },
+        "no_cap": {
+          "type": "boolean"
         }
       }
     },
