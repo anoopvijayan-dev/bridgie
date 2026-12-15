@@ -11,7 +11,7 @@ import { runSeat, adapterCapabilities } from '../cli/seat.mjs';
 import * as g from '../cli/git.mjs';
 import { HOME, BridgieExit, die, log, waitHuman, parseArgs, projectRoot, stateCommit, git } from '../cli/core.mjs';
 import { loadSeat } from '../context.mjs';
-import { requireGovernance } from './build.mjs';
+import { requireBudget, requireGovernance } from './build.mjs';
 import { restorePending } from '../mutate.mjs';
 
 function nextRunDir(root, slug, name) {
@@ -110,6 +110,7 @@ export default async function verify(argv) {
   const root = projectRoot();
   g.onFeature(root, slug);
   requireGovernance(root, slug, 'verify');
+  requireBudget(root, slug, 'verify');
   let task = a.task;
   if (!task) {
     task = fl.loadTasks(root, slug).tasks.find(t => t.status === 'verify')?.id;

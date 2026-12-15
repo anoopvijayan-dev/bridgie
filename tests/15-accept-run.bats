@@ -136,7 +136,7 @@ delivered_package() {       # a risk-none bet built, verified and packaged, wait
 
 @test "with relay off an agent cannot accept at all; a person's terminal can" {
   delivered_package
-  printf 'humans_only: { decisions: [accept, governance], relay: false }\n' >> "$P/.bridgie/policy.yaml"   # stricter: not drift
+  printf 'humans_only: { decisions: [accept, governance, budget], relay: false }\n' >> "$P/.bridgie/policy.yaml"   # stricter: not drift
   run bash -c "cd '$P' && BRIDGIE_HARNESS=codex bridgie accept b --approve --relayed"
   [ "$status" -ne 0 ]
   [[ "$output" == *"own terminal"* ]]

@@ -9,7 +9,7 @@ import * as fl from '../flow.mjs';
 import * as sp from '../spec.mjs';
 import { runSeat } from '../cli/seat.mjs';
 import * as g from '../cli/git.mjs';
-import { requireGovernance } from './build.mjs';
+import { requireBudget, requireGovernance } from './build.mjs';
 import { actor, die, log, parseArgs, projectRoot, rel, stateCommit, git, today, waitHuman } from '../cli/core.mjs';
 
 export default async function accept(argv) {
@@ -39,6 +39,7 @@ export default async function accept(argv) {
     if (!stale) die(`accept: '${slug}' is already waiting for a decision (bridgie open ${slug})`);
     log(`the previous acceptance package is stale (${stale}); building a new one`);
   }
+  requireBudget(root, slug, 'accept');
   g.onFeature(root, slug);
   const base = git(['-C', root, 'config', `branch.bridgie/${slug}.bridgieBase`]).out.trim() || 'main';
   // The living spec: an AI check that earlier requirements still hold (each serious finding is the

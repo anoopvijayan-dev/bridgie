@@ -27,6 +27,14 @@ export default async function status(argv = []) {
     if (state === 'running') process.stdout.write(`\n${slug}: running, step ${record.step} (pid ${record.pid} on ${record.host}, heartbeat ${record.heartbeat.replace(/\.\d+Z$/, 'Z')}); log: ${logFile}\n`);
     if (state === 'interrupted') process.stdout.write(`\n${slug}: the run was interrupted at ${record.step} (last heard from ${record.heartbeat.replace(/\.\d+Z$/, 'Z')}); resume it in the background with bridgie run --resume\n`);
   }
+  // Budget: what each bet has spent at list price against its appetite (tokens_usd).
+  for (const slug of st.listBets(root)) {
+    let s; try { s = fl.budgetStatus(root, slug); } catch { continue; }
+    if (s.spent === null || s.budget === null) continue;
+    const pct = Math.round((s.spent / s.budget) * 100);
+    const note = s.no_cap ? '; no cap for this bet' : s.over ? '; over budget: build stops until the owner decides' : s.warn ? '; close to the budget' : '';
+    process.stdout.write(`\n${slug}: budget: $${s.spent.toFixed(2)} of ${fl.usdText(s.budget)} used (${pct}%)${note}${s.unreported ? `; ${s.unreported} run(s) reported no cost` : ''}\n`);
+  }
   // Adapters at a usage limit on this machine: seats routed to them wait or fall back until then.
   for (const [a, v] of Object.entries(st.adapterState(root))) {
     if (st.exhaustedUntil(root, a)) process.stdout.write(`\n${a} is at its usage limit until ${v.exhausted_until.replace(/\.\d+Z$/, 'Z')}; seats routed to it fall back or wait until then\n`);

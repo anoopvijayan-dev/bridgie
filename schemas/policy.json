@@ -262,7 +262,8 @@
               "accept",
               "unblock",
               "confidence",
-              "governance"
+              "governance",
+              "budget"
             ]
           }
         },
@@ -286,6 +287,18 @@
       "properties": {
         "owner_override": {
           "type": "boolean"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stop_at_appetite": {
+          "type": "boolean"
+        },
+        "warn_at": {
+          "type": "number"
         }
       }
     }

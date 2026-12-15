@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Budget guard
+- A bet's appetite (`tokens_usd`) is now a ceiling, not a note. Once the list-price cost the model CLIs report reaches it, `build`, `verify`, `plan`, `shape` and `accept` stop before running a seat, with a `budget` decision for the owner: **raise the budget** (`--text`, the new amount in US dollars, above what is already spent) or **no cap for this bet**. To stop there, leave it unanswered. `bridgie run` stops at it as at any other decision.
+- A warning comes first, from 80% of the budget (`budget.warn_at`). `bridgie status` shows each bet's spend against its budget. Runs whose CLI reports no cost are not counted, and the decision says how many there were.
+- Only the bet's owner can answer, and `budget` is in `humans_only` by default, so an agent cannot raise its own budget. Turning the guard off (`budget: { stop_at_appetite: false }`) after a bet is signed is a governance decision.
+- Found on a real bet signed with a $150 appetite that spent $817 at list price, over 372 seat runs, without anyone being asked.
+
 ### Runs that survive restarts
 - Every `bridgie run` keeps a record of itself in `.bridgie/runs/<slug>/runner.json` (its process, machine, step, the arguments to resume it with, and a heartbeat every 30 s) and records its end when it stops on purpose. The record is this machine's note and is never committed.
 - `bridgie status` says when a run is alive (its step and heartbeat) and when one was interrupted (no end recorded and its heartbeat gone quiet, or its process gone), and how to resume it. A pid alone is not trusted after a restart, which reuses pids.
@@ -42,6 +48,7 @@
 ### Upgrading
 - The first bet packaged after upgrading creates `.bridgie/spec/requirements.md`. Run `bridgie spec --seed` first to start it from the bets already delivered.
 - Bets shaped before upgrading have no `living-base.md`; it is taken at their next shape or accept from the living spec as it is then.
+- The budget guard applies to bets already in progress. A bet that has spent more than its appetite stops at its next build, verify, plan, shape or accept with a budget decision; the default appetite of `bet new` is $20, so raise it with `bet set --tokens-usd` before signing, or answer the decision. Turn the guard off with `budget: { stop_at_appetite: false }`.
 
 ## 0.7.0
 

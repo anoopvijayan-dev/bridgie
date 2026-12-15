@@ -11,6 +11,7 @@ import * as st from '../state.mjs';
 import * as g from '../cli/git.mjs';
 import { runSeat } from '../cli/seat.mjs';
 import { die, log, parseArgs, projectRoot, stateCommit, user } from '../cli/core.mjs';
+import { requireBudget } from './build.mjs';
 
 export default async function plan(argv) {
   const a = parseArgs(argv, { replan: 'bool', extend: 'bool' }, 'plan');
@@ -19,6 +20,7 @@ export default async function plan(argv) {
   if (a.replan && a.extend) die('plan: --replan replaces the plan and --extend adds to it; pick one');
   const root = projectRoot();
   if (!fl.designApproved(root, slug)) die(`plan: the design for '${slug}' is not approved (bridgie open ${slug})`);
+  requireBudget(root, slug, 'plan');
   if (a.extend) return extend(root, slug);
   const old = existsSync(st.tasksPath(root, slug)) ? fl.loadTasks(root, slug).tasks : [];
   const started = old.filter(t => t.status !== 'todo' || t.attempts > 0);

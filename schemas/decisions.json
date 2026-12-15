@@ -40,7 +40,8 @@
               "unblock",
               "confidence",
               "governance",
-              "spec_drift"
+              "spec_drift",
+              "budget"
             ]
           },
           "raised_by": {
